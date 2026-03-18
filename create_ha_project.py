@@ -404,6 +404,8 @@ python = "3.13"
 [pytest]
 asyncio_mode = auto
 testpaths = tests
+# Add repo root to sys.path so `custom_components` is importable without install
+pythonpath = .
 """)
 
     # -- setup.cfg ------------------------------------------------------------
@@ -423,8 +425,9 @@ show_missing = true
 [tool:pytest]
 testpaths = tests
 norecursedirs = .git
+# pythonpath makes custom_components importable when running pytest from the repo root
+pythonpath = .
 addopts =
-    --strict
     --cov=custom_components
 
 [flake8]
