@@ -303,7 +303,10 @@ def _write_todo_workflow(root: Path, cfg: dict) -> None:
     extra_ignore = 'IGNORE: "dist/*"\n        ' if cfg["type"] == "card" else ""
     write(root / ".github" / "workflows" / "todo.yml", f"""\
 name: "Run TODO to Issue"
-on: ["push"]
+on:
+  push:
+    branches:
+      - main    
 jobs:
   build:
     runs-on: "ubuntu-latest"
