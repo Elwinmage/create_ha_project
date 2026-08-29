@@ -1,0 +1,75 @@
+#!/bin/bash
+
+GREEN='\033[0;32m'
+RED='\033[0;31m'
+BLUE='\033[0;34m'
+ORANGE='\033[0;33m'
+NC='\033[0m'
+
+echo "Vérification des dépôts Git..."
+echo "--------------------------------------------------------"
+
+for dir in */; do
+  if [ -d "$dir/.git" ]; then
+    cd "$dir" || continue
+
+    # Récupérer l'état du serveur sans impacter le travail local
+    git fetch origin --quiet 2>/dev/null
+
+    BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
+    UPSTREAM=$(git rev-parse --abbrev-ref @{upstream} 2>/dev/null)
+    
+    # 1. Test des modifications locales (fichiers modifiés, non suivis, indexés)
+    DIRTY=$(git status --porcelain)
+
+    # 2. Test de désynchronisation avec le distant
+    AHEAD_BEHIND=""
+    if [ -n "$UPSTREAM" ]; then
+      COUNTS=$(git rev-list --left-right --count HEAD..."$UPSTREAM" 2>/dev/null)
+      AHEAD=$(echo "$COUNTS" | awk '{print $1}')
+      BEHIND=$(echo "$COUNTS" | awk '{print $2}')
+      
+      [ "$AHEAD" -gt 0 ] && AHEAD_BEHIND="+$AHEAD"
+      [ "$BEHIND" -gt 0 ] && AHEAD_BEHIND="${AHEAD_BEHIND:+$AHEAD_BEHIND/}-$BEHIND"
+    else
+      AHEAD_BEHIND="pas d'upstream"
+    fi
+
+    # 3. Calcul de la couverture si le script existe
+    COVERAGE_STR=""
+    if [ -x "scripts/coverage.sh" ]; then
+      # Exécution du script et extraction du line-rate
+      RAW_RATE=$(scripts/coverage.sh 2>/dev/null | grep 'line-rate=' | tail -n 1 | sed -E 's/.*line-rate="([^"]+)".*/\1/')
+      
+      if [ -n "$RAW_RATE" ]; then
+        # Conversion du float en pourcentage entier
+        PCT=$(echo "$RAW_RATE" | awk '{printf "%d", $1 * 100}')
+        
+        # Choix de la couleur : Bleu à 100%, Orange en dessous
+        COLOR=$BLUE
+        [ "$PCT" -lt 100 ] && COLOR=$ORANGE
+
+        COVERAGE_STR=" ${COLOR}${PCT}%${NC}"
+      fi
+    fi
+
+    # 4. Affichage du statut
+    if [ -z "$DIRTY" ] && [ -n "$UPSTREAM" ] && [ "$AHEAD" -eq 0 ] && [ "$BEHIND" -eq 0 ]; then
+      echo -e "[ ${GREEN}UP TO DATE${NC}  ] $dir (Branche: $BRANCH)$COVERAGE_STR"
+    else
+      REASONS=""
+      [ -n "$DIRTY" ] && REASONS="modifs locales non commit"
+      if [ -n "$AHEAD_BEHIND" ] && [ "$AHEAD_BEHIND" != "pas d'upstream" ]; then
+        REASONS="${REASONS:+$REASONS | }distant: $AHEAD_BEHIND"
+      elif [ "$AHEAD_BEHIND" = "pas d'upstream" ]; then
+        REASONS="${REASONS:+$REASONS | }pas de branche distante"
+      fi
+
+      echo -e "[ ${RED}NEEDS SYNC${NC}  ] $dir (Branche: $BRANCH - $REASONS)$COVERAGE_STR"
+    fi
+
+    cd ..
+  fi
+done
+
+echo "--------------------------------------------------------"
