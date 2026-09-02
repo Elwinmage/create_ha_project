@@ -6,6 +6,8 @@ emacs --batch --eval "(progn (require 'package) (add-to-list 'package-archives '
 git config --global url."https://Elwinmage:REMOVED@github.com".insteadOf "https://github.com"
 git config --global user.email "moranderic31@gmail.com"
 git config --global user.name "Elwinmage"
+git config --global push.default simple
+
 cd /usr/src
 git clone --depth 1 --filter=blob:none --sparse \
     https://github.com/home-assistant/core.git ha-hassfest
