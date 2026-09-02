@@ -54,6 +54,11 @@ for dir in */; do
     fi
 
     # 4. Affichage du statut
+    if [ $BRANCH == "main" ]; then
+	BRANCH="${ORANGE}${BRANCH}${NC}"
+    else
+	BRANCH="${GREEN}${BRANCH}${NC}"
+    fi
     if [ -z "$DIRTY" ] && [ -n "$UPSTREAM" ] && [ "$AHEAD" -eq 0 ] && [ "$BEHIND" -eq 0 ]; then
       echo -e "[ ${GREEN}UP TO DATE${NC}  ] $dir (Branche: $BRANCH)$COVERAGE_STR"
     else
