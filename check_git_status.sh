@@ -53,14 +53,15 @@ for dir in */; do
       fi
     fi
 
-    # 4. Affichage du statut
-    if [ $BRANCH == "main" ]; then
-	BRANCH="${ORANGE}${BRANCH}${NC}"
+    # 4. Affichage du statut du dépôt
+    if [ "$BRANCH" == "main" ]; then
+      BRANCH_DISP="${ORANGE}${BRANCH}${NC}"
     else
-	BRANCH="${GREEN}${BRANCH}${NC}"
+      BRANCH_DISP="${GREEN}${BRANCH}${NC}"
     fi
+
     if [ -z "$DIRTY" ] && [ -n "$UPSTREAM" ] && [ "$AHEAD" -eq 0 ] && [ "$BEHIND" -eq 0 ]; then
-      echo -e "[ ${GREEN}UP TO DATE${NC}  ] $dir (Branche: $BRANCH)$COVERAGE_STR"
+      echo -e "[ ${GREEN}UP TO DATE${NC}  ] $dir (Branche: $BRANCH_DISP)$COVERAGE_STR"
     else
       REASONS=""
       [ -n "$DIRTY" ] && REASONS="modifs locales non commit"
@@ -70,9 +71,29 @@ for dir in */; do
         REASONS="${REASONS:+$REASONS | }pas de branche distante"
       fi
 
-      echo -e "[ ${RED}NEEDS SYNC${NC}  ] $dir (Branche: $BRANCH - $REASONS)$COVERAGE_STR"
+      echo -e "[ ${RED}NEEDS SYNC${NC}  ] $dir (Branche: $BRANCH_DISP - $REASONS)$COVERAGE_STR"
     fi
 
+    # 5. Affichage des GitHub Actions colorisées pour le dernier commit
+    COMMIT_HASH=$(git rev-parse HEAD 2>/dev/null)
+    if [ -n "$COMMIT_HASH" ]; then
+      echo -e "   └── Actions GitHub (Commit: ${COMMIT_HASH:0:7}) :"
+      
+      # Récupération et coloration de chaque ligne de gh run list
+      gh run list --commit "$COMMIT_HASH" 2>/dev/null | while IFS= read -r line; do
+        # On teste l'échec en premier pour ne pas être trompé par "completed"
+        if echo "$line" | grep -qE "failure|cancelled|startup_failure|X"; then
+          echo -e "       ${RED}${line}${NC}"
+        elif echo "$line" | grep -qE "success|✓"; then
+          echo -e "       ${GREEN}${line}${NC}"
+        else
+          # Pour les statuts 'in_progress', 'queued', etc.
+          echo -e "       ${ORANGE}${line}${NC}"
+        fi
+      done
+    fi
+
+    echo ""
     cd ..
   fi
 done
