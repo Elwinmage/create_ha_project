@@ -74,23 +74,28 @@ for dir in */; do
       echo -e "[ ${RED}NEEDS SYNC${NC}  ] $dir (Branche: $BRANCH_DISP - $REASONS)$COVERAGE_STR"
     fi
 
-    # 5. Affichage des GitHub Actions colorisées pour le dernier commit
-    COMMIT_HASH=$(git rev-parse HEAD 2>/dev/null)
-    if [ -n "$COMMIT_HASH" ]; then
-      echo -e "   └── Actions GitHub (Commit: ${COMMIT_HASH:0:7}) :"
+    # 5. Affichage du dernier run pour CHAQUE type de workflow (global au dépôt)
+    if command -v gh &>/dev/null; then
+      echo -e "   └── Derniers runs par Workflow :"
       
-      # Récupération et coloration de chaque ligne de gh run list
-      gh run list --commit "$COMMIT_HASH" 2>/dev/null | while IFS= read -r line; do
-        # On teste l'échec en premier pour ne pas être trompé par "completed"
-        if echo "$line" | grep -qE "failure|cancelled|startup_failure|X"; then
-          echo -e "       ${RED}${line}${NC}"
-        elif echo "$line" | grep -qE "success|✓"; then
-          echo -e "       ${GREEN}${line}${NC}"
-        else
-          # Pour les statuts 'in_progress', 'queued', etc.
-          echo -e "       ${ORANGE}${line}${NC}"
-        fi
-      done
+      # Récupération au format JSON, regroupement par workflow (.workflowName) et sélection du premier (dernier en date)
+      gh run list -L 30 --json workflowName,status,conclusion,headBranch 2>/dev/null \
+        | jq -r 'group_by(.workflowName)[] | .[0] | "\(.conclusion // .status)\t\(.workflowName)\t(\(.headBranch))"' 2>/dev/null \
+        | while IFS=$'\t' read -r status name branch; do
+            [ -z "$name" ] && continue
+            
+            # Formatage texte aligné
+            LINE_TXT=$(printf "%-12s %-30s %s" "$status" "$name" "$branch")
+            
+            if echo "$status" | grep -qE "failure|cancelled|startup_failure"; then
+              echo -e "       ${RED}${LINE_TXT}${NC}"
+            elif echo "$status" | grep -qE "success"; then
+              echo -e "       ${GREEN}${LINE_TXT}${NC}"
+            else
+              # Pour in_progress, queued, etc.
+              echo -e "       ${ORANGE}${LINE_TXT}${NC}"
+            fi
+          done
     fi
 
     echo ""
