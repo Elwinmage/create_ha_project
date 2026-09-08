@@ -2,7 +2,7 @@
   name: Check MDI Icons
   description: Vérifie la validité des icônes MDI utilisées dans le projet
   entry: python3
-  language: python
+  language: python_built_in
   args: ["check_mdi.py"]
   types_or: [python, json, ts]
   pass_filenames: false
