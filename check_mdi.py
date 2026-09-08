@@ -75,7 +75,7 @@ def check_files_in_dir(root_dir, valid_icons, verbose):
 
     return anomalies, project_name
 
-if __name__ == "__main__":
+def main():
     parser = argparse.ArgumentParser(description="Vérifie la validité des icônes MDI dans le dépôt Git courant.")
     parser.add_argument(
         "--verbose", "-v",
@@ -105,3 +105,7 @@ if __name__ == "__main__":
         sys.exit(1)
     else:
         print(f"{GREEN}Toutes les icônes MDI vérifiées dans {project_name} sont valides !{RESET}")
+
+if __name__ == "__main__":
+    main()
+    
