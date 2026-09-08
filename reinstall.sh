@@ -1,5 +1,5 @@
 #!/bin/bash
-
+export GH_TOKEN="REMOVED"
 apk add emacs-nox npm ruff prettier github-cli
 
 cp /config/git/.emacs ~/
@@ -15,3 +15,5 @@ git clone --depth 1 --filter=blob:none --sparse \
 cd ha-hassfest
 git sparse-checkout set script
 npm config set allow-git root -g
+
+echo "$GH_TOKEN" | gh auth login --hostname github.com --git-protocol https --with-token
