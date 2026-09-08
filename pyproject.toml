@@ -6,3 +6,6 @@ build-backend = "setuptools.build_meta"
 name = "create-ha-project"
 version = "1.0.0"
 dependencies = []
+
+[tool.setuptools]
+py-modules = ["check_mdi"]
