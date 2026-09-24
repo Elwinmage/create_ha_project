@@ -1,5 +1,5 @@
 #!/bin/bash
-export GH_TOKEN="REMOVED"
+
 apk add emacs-nox npm ruff prettier github-cli
 pip install jsonpath_ng
 cp /config/git/.emacs ~/
@@ -17,3 +17,14 @@ git sparse-checkout set script
 npm config set allow-git root -g
 
 echo "$GH_TOKEN" | gh auth login --hostname github.com --git-protocol https --with-token
+set -e
+
+TOKEN_FILE=/config/git/.secrets/gh_token   # chmod 600
+
+# Login: token read from stdin, HTTPS protocol, plain-text storage (no keyring in container)
+gh auth login --hostname github.com --git-protocol https --with-token --insecure-storage < "$TOKEN_FILE"
+
+# Equivalent of "Authenticate Git with your GitHub credentials? Yes"
+gh auth setup-git --hostname github.com
+
+gh auth status

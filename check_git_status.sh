@@ -38,18 +38,33 @@ for dir in */; do
     # 3. Calcul de la couverture si le script existe
     COVERAGE_STR=""
     if [ -x "scripts/coverage.sh" ]; then
-      # Exécution du script et extraction du line-rate
-      RAW_RATE=$(scripts/coverage.sh 2>/dev/null | grep 'line-rate=' | tail -n 1 | sed -E 's/.*line-rate="([^"]+)".*/\1/')
+      RAW_OUT=$(scripts/coverage.sh 2>/dev/null)
       
-      if [ -n "$RAW_RATE" ]; then
-        # Conversion du float en pourcentage entier
-        PCT=$(echo "$RAW_RATE" | awk '{printf "%d", $1 * 100}')
-        
-        # Choix de la couleur : Bleu à 100%, Orange en dessous
-        COLOR=$BLUE
-        [ "$PCT" -lt 100 ] && COLOR=$ORANGE
+      if [ -n "$RAW_OUT" ]; then
+        VAL=""
+        # Cas 1 : Présence de line-rate="..."
+        if echo "$RAW_OUT" | grep -q 'line-rate='; then
+          VAL=$(echo "$RAW_OUT" | grep 'line-rate=' | tail -n 1 | sed -E 's/.*line-rate="([^"]+)".*/\1/')
+        # Cas 2 : Présence d'un pourcentage (ex: 97.6% ou 100%)
+        elif echo "$RAW_OUT" | grep -qE '[0-9]+(\.[0-9]+)?%'; then
+          VAL=$(echo "$RAW_OUT" | grep -oE '[0-9]+(\.[0-9]+)?%' | tail -n 1 | tr -d '%')
+        fi
 
-        COVERAGE_STR=" ${COLOR}${PCT}%${NC}"
+        if [ -n "$VAL" ]; then
+          # Calcul portable du pourcentage entier avec awk standard
+          PCT=$(echo "$VAL" | awk '{
+            v = $1 + 0;
+            if (v <= 1) { v = v * 100; }
+            printf "%d", v + 0.5;
+          }')
+
+          if [ -n "$PCT" ]; then
+            COLOR=$BLUE
+            [ "$PCT" -lt 100 ] && COLOR=$ORANGE
+
+            COVERAGE_STR=" ${COLOR}${PCT}%${NC}"
+          fi
+        fi
       fi
     fi
 
