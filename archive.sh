@@ -29,6 +29,7 @@ tar --exclude='.git' \
     --exclude='*.jpg' \
     --exclude='*.jpeg' \
     --exclude='*.gif' \
+    --exclude='*.xcf' \
     --exclude='*.webp' \
     --exclude='*.mp4' \
     --exclude='*.mov' \
