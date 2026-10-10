@@ -68,7 +68,44 @@ for dir in */; do
       fi
     fi
 
-    # 4. Affichage du statut du dépôt
+    # 4. Workflow summary: latest run of each workflow (repo-wide)
+    WF_STR=""
+    WF_FAILED=""
+    if command -v gh &>/dev/null && command -v jq &>/dev/null; then
+      # gh lists newest runs first, so the first item of each group is the latest run
+      WF_ROWS=$(gh run list -L 30 --json workflowName,status,conclusion,headBranch 2>/dev/null \
+        | jq -r 'group_by(.workflowName)[] | .[0] | "\(.conclusion // .status)\t\(.workflowName)\t(\(.headBranch))"' 2>/dev/null)
+
+      WF_TOTAL=0
+      WF_OK=0
+      while IFS=$'\t' read -r status name branch; do
+        [ -z "$name" ] && continue
+        WF_TOTAL=$((WF_TOTAL + 1))
+
+        if [ "$status" = "success" ]; then
+          WF_OK=$((WF_OK + 1))
+          continue
+        fi
+
+        # Keep only non-successful workflows for the detail block
+        LINE_TXT=$(printf "%-12s %-30s %s" "$status" "$name" "$branch")
+        if echo "$status" | grep -qE "failure|cancelled|startup_failure|timed_out"; then
+          LINE_COLOR=$RED
+        else
+          # in_progress, queued, skipped, etc.
+          LINE_COLOR=$ORANGE
+        fi
+        WF_FAILED="${WF_FAILED}       ${LINE_COLOR}${LINE_TXT}${NC}\n"
+      done <<< "$WF_ROWS"
+
+      if [ "$WF_TOTAL" -gt 0 ]; then
+        WF_COLOR=$GREEN
+        [ "$WF_OK" -ne "$WF_TOTAL" ] && WF_COLOR=$RED
+        WF_STR=" ${WF_COLOR}(${WF_OK}/${WF_TOTAL})${NC}"
+      fi
+    fi
+
+    # 5. Affichage du statut du dépôt
     if [ "$BRANCH" == "main" ]; then
       BRANCH_DISP="${ORANGE}${BRANCH}${NC}"
     else
@@ -76,7 +113,7 @@ for dir in */; do
     fi
 
     if [ -z "$DIRTY" ] && [ -n "$UPSTREAM" ] && [ "$AHEAD" -eq 0 ] && [ "$BEHIND" -eq 0 ]; then
-      echo -e "[ ${GREEN}UP TO DATE${NC}  ] $dir (Branche: $BRANCH_DISP)$COVERAGE_STR"
+      echo -e "[ ${GREEN}UP TO DATE${NC}  ] $dir (Branche: $BRANCH_DISP)$WF_STR$COVERAGE_STR"
     else
       REASONS=""
       [ -n "$DIRTY" ] && REASONS="modifs locales non commit"
@@ -86,31 +123,13 @@ for dir in */; do
         REASONS="${REASONS:+$REASONS | }pas de branche distante"
       fi
 
-      echo -e "[ ${RED}NEEDS SYNC${NC}  ] $dir (Branche: $BRANCH_DISP - $REASONS)$COVERAGE_STR"
+      echo -e "[ ${RED}NEEDS SYNC${NC}  ] $dir (Branche: $BRANCH_DISP - $REASONS)$WF_STR$COVERAGE_STR"
     fi
 
-    # 5. Affichage du dernier run pour CHAQUE type de workflow (global au dépôt)
-    if command -v gh &>/dev/null; then
-      echo -e "   └── Derniers runs par Workflow :"
-      
-      # Récupération au format JSON, regroupement par workflow (.workflowName) et sélection du premier (dernier en date)
-      gh run list -L 30 --json workflowName,status,conclusion,headBranch 2>/dev/null \
-        | jq -r 'group_by(.workflowName)[] | .[0] | "\(.conclusion // .status)\t\(.workflowName)\t(\(.headBranch))"' 2>/dev/null \
-        | while IFS=$'\t' read -r status name branch; do
-            [ -z "$name" ] && continue
-            
-            # Formatage texte aligné
-            LINE_TXT=$(printf "%-12s %-30s %s" "$status" "$name" "$branch")
-            
-            if echo "$status" | grep -qE "failure|cancelled|startup_failure"; then
-              echo -e "       ${RED}${LINE_TXT}${NC}"
-            elif echo "$status" | grep -qE "success"; then
-              echo -e "       ${GREEN}${LINE_TXT}${NC}"
-            else
-              # Pour in_progress, queued, etc.
-              echo -e "       ${ORANGE}${LINE_TXT}${NC}"
-            fi
-          done
+    # 6. Detail block, only when at least one workflow is not successful
+    if [ -n "$WF_FAILED" ]; then
+      echo -e "   └── Derniers runs en echec par Workflow :"
+      echo -ne "$WF_FAILED"
     fi
 
     echo ""
