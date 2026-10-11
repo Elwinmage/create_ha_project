@@ -6,6 +6,7 @@ BLUE='\033[0;34m'
 ORANGE='\033[0;33m'
 NC='\033[0m'
 
+clear
 echo "Vérification des dépôts Git..."
 echo "--------------------------------------------------------"
 
