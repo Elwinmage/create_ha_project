@@ -14,7 +14,13 @@ git clone --depth 1 --filter=blob:none --sparse \
     https://github.com/home-assistant/core.git ha-hassfest
 cd ha-hassfest
 git sparse-checkout set script
+
+git sparse-checkout add homeassistant
+grep -c LORAWAN_SCHEMA homeassistant/loader.py   # must be ≥ 1
+
 npm config set allow-git root -g
+
+
 
 echo "$GH_TOKEN" | gh auth login --hostname github.com --git-protocol https --with-token
 set -e
