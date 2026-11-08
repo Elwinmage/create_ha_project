@@ -1,7 +1,7 @@
 #!/bin/bash
 
 apk add emacs-nox npm prettier github-cli
-pip install jsonpath_ng ruff
+pip install jsonpath_ng ruff pyright
 cp /config/git/.emacs ~/
 emacs --batch --eval "(progn (require 'package) (add-to-list 'package-archives '(\"melpa\" . \"https://melpa.org/packages/\") t) (package-initialize) (package-refresh-contents) (package-install 'typescript-mode))"
 git config --global url."https://Elwinmage:REMOVED@github.com".insteadOf "https://github.com"
