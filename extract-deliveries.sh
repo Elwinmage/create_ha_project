@@ -33,13 +33,15 @@
 #   - it replaces at least one file and adds nothing at the root of the
 #     repository (-f lifts these two).
 #
-# The extraction runs through sudo, as the owner of the repository. An
-# extracted archive moves to SOURCE/done; an archive already there with the
-# same content is not extracted again.
+# The archives are handled from the oldest to the newest (date of the file),
+# so that the latest delivery of a repository is the last one written. The
+# extraction runs through sudo, as the owner of the repository. An extracted
+# archive moves to SOURCE/done; an archive already there with the same
+# content is not extracted again.
 
 set -euo pipefail
 
-BASE="${DELIVERY_BASE:-/src/app/homeassistant/git}"
+BASE="/srv/appdata/homeassistant/git"
 SOURCE="${DELIVERY_DIR:-$HOME/livraisons}"
 dry_run=0
 force=0
@@ -369,7 +371,11 @@ process() {
     echo "  extracted (archive moved to done/)"
 }
 
-mapfile -t archives < <(find "$SOURCE" -maxdepth 1 -type f \( -name '*.tgz' -o -name '*.tar.gz' \) -printf '%f\n' | sort -V)
+# oldest first (then by version): the latest delivery of a repository must be the last one written
+mapfile -t archives < <(
+    find "$SOURCE" -maxdepth 1 -type f \( -name '*.tgz' -o -name '*.tar.gz' \) -printf '%T@\t%f\n' \
+        | sort -t "$(printf '\t')" -k1,1n -k2,2V | cut -f2-
+)
 if [ "${#archives[@]}" -eq 0 ]; then
     echo "Nothing to extract in $SOURCE."
     exit 0
