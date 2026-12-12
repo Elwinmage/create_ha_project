@@ -16,7 +16,8 @@
 # Usage: check_releases.sh [-f] [-a] [-v] [-n] [BASE_DIR | REPO_DIR ...]
 #   -f  fetch origin (with tags) before checking; compare against origin/<default branch>
 #   -a  show all repositories, including up-to-date ones and repos without tags
-#   -v  verbose: list the commits since the last tag
+#   -v  verbose: also list the doc/CI-only commits (those counting for a release
+#       are always listed under the repository)
 #   -n  no colours
 #   -h  help
 
@@ -127,6 +128,25 @@ count_files() {
   echo "$sig $noise"
 }
 
+# List the commits of the range: "+" for those touching significant files (they count
+# for the release), dimmed "." for doc/CI-only ones (shown with -v only).
+list_commits() {
+  local repo="$1" range="$2" path="${3:-}" h date subj files
+  git -C "$repo" log --no-merges --format='%h%x09%cs%x09%s' "$range" ${path:+-- "$path/"} \
+    | while IFS=$'\t' read -r h date subj; do
+        if [ -n "$path" ]; then
+          files=1    # restricted to the section directory: always data
+        else
+          files=$(git -C "$repo" diff-tree --no-commit-id --name-only -r "$h" | grep -Evc "$NOISE_RE")
+        fi
+        if [ "$files" -gt 0 ]; then
+          printf '%36s+ %s %s %s\n' "" "$date" "$h" "$subj"
+        elif [ "$VERBOSE" = 1 ]; then
+          printf '%s%36s. %s %s %s%s\n' "$DIM" "" "$date" "$h" "$subj" "$RST"
+        fi
+      done
+}
+
 # Suggest the next semantic version from the commit subjects in the range.
 suggest_version() {
   local repo="$1" range="$2" tag="$3" v pfx maj min pat subjects
@@ -225,12 +245,9 @@ for repo in "${REPOS[@]}"; do
        || { [ "$n" -gt 0 ] && [ "$VERBOSE" = 1 ]; }; then
       printf '%-34s %-26s %6s  %s\n' "$label" "$tag" "$n" "$status"
       for note in "${notes[@]}"; do printf '%34s %s\n' "" "${BLUE}! $note${RST}"; done
-      if [ "$VERBOSE" = 1 ] && [ "$n" -gt 0 ]; then
-        if [ -n "$section" ]; then
-          git -C "$repo" log --format='  %cs %h %s' "$range" -- "$section/"
-        else
-          git -C "$repo" log --no-merges --format='  %cs %h %s' "$range"
-        fi | sed "s/^/$DIM/;s/\$/$RST/"
+      # Commits that count for the release are always listed; doc/CI-only ones with -v.
+      if [ "$n" -gt 0 ] && { [ "$sig" -gt 0 ] || [ "$VERBOSE" = 1 ]; }; then
+        list_commits "$repo" "$range" "$section"
       fi
     fi
   done <<<"$series"
